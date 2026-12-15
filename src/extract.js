@@ -1,6 +1,7 @@
 'use strict';
 const {chromium}=require('playwright');
 const {assertPublic}=require('./guard');
+const {createGuardProxy}=require('./proxy');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const crypto=require('node:crypto');
@@ -9,11 +10,14 @@ function trim(s,n=180){return String(s||'').slice(0,n);}
 async function extract(target,folder,{timeout=20000,onProgress=()=>{}}={}){
  await assertPublic(target);
  onProgress('Launching Chromium');
- const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking']});
- let context;
+ const guard=await createGuardProxy();
+ let browser,context;
+ try{browser=await chromium.launch({headless:true,proxy:{server:'http://127.0.0.1:'+guard.port,bypass:''},args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--proxy-bypass-list=<-loopback>']});
+ }catch(e){await guard.close();throw e}
  try{
   context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,ignoreHTTPSErrors:false});
   const page=await context.newPage();let requests=0;
+  await page.routeWebSocket('**/*',ws=>ws.close());
   await page.route('**/*',async route=>{
    try{
     const req=route.request(),url=req.url();
@@ -43,6 +47,6 @@ async function extract(target,folder,{timeout=20000,onProgress=()=>{}}={}){
   await fs.mkdir(folder,{recursive:true});
   await page.screenshot({path:path.join(folder,'screenshot.png'),type:'png',animations:'disabled',timeout:8000});
   return {...result,sourceUrl:finalUrl,collectedAt:Date.now(),visualFingerprint:crypto.createHash('sha256').update(JSON.stringify(result)).digest('hex').slice(0,24)};
- }finally{await context?.close().catch(()=>{});await browser.close().catch(()=>{})}
+ }finally{await context?.close().catch(()=>{});await browser.close().catch(()=>{});await guard.close()}
 }
 module.exports={extract};
