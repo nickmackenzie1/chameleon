@@ -39,7 +39,7 @@ const srv=http.createServer(async(req,res)=>{
   if(!authorized(req))return json(res,401,{error:'Unauthorized'});
   if(u.pathname==='/v1/jobs'&&req.method==='POST'){
    const data=await body(req);const target=parseTarget(data?.url).href;
-   const cached=[...jobs.values()].find(j=>j.url===target&&j.result?.design?.version===2&&data.force!==true&&j.status==='succeeded'&&j.finishedAt>Date.now()-30*86400000);
+   const cached=[...jobs.values()].find(j=>j.url===target&&j.result?.design?.version===3&&data.force!==true&&j.status==='succeeded'&&j.finishedAt>Date.now()-30*86400000);
    if(cached)return json(res,200,{id:cached.id,status:'succeeded',cached:true});
    if(!(await freeSlot()))return json(res,429,{error:'Job limit reached'});
    const id=crypto.randomUUID();const job={id,url:target,status:'queued',createdAt:Date.now(),progress:'Queued'};
