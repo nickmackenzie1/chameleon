@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const {assertPublic}=require('./guard');
 const {createGuardProxy}=require('./proxy');
+const {interpret}=require('./interpret');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const crypto=require('node:crypto');
@@ -46,7 +47,8 @@ async function extract(target,folder,{timeout=20000,onProgress=()=>{}}={}){
   onProgress('Saving screenshot');
   await fs.mkdir(folder,{recursive:true});
   await page.screenshot({path:path.join(folder,'screenshot.png'),type:'png',animations:'disabled',timeout:8000});
-  return {...result,sourceUrl:finalUrl,collectedAt:Date.now(),visualFingerprint:crypto.createHash('sha256').update(JSON.stringify(result)).digest('hex').slice(0,24)};
+  const suggestion=await interpret(result,onProgress);
+  return {...result,sourceUrl:finalUrl,collectedAt:Date.now(),visualFingerprint:crypto.createHash('sha256').update(JSON.stringify(result)).digest('hex').slice(0,24),suggestion};
  }finally{await context?.close().catch(()=>{});await browser.close().catch(()=>{});await guard.close()}
 }
 module.exports={extract};
