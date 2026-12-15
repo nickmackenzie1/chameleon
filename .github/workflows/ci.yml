@@ -13,3 +13,48 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm test
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build actual Playwright container
+        run: docker build -t chameleon:smoke .
+      - name: Run isolated container and extract public test page
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="chameleon-ci-test-token-0123456789abc"
+          docker run -d --name chameleon-smoke --init \
+            --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,noexec,size=256m \
+            --memory 2g --cpus 2 --pids-limit 128 \
+            --mount type=volume,src=chameleon-smoke-data,dst=/data \
+            -e "CHAMELEON_API_TOKEN=$token" \
+            -p 127.0.0.1:18789:8789 chameleon:smoke
+          for i in {1..30}; do
+            curl -fsS http://127.0.0.1:18789/health >/dev/null && break
+            sleep 1
+          done
+          job=$(curl -fsS -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+            -d '{"url":"https://example.com/"}' http://127.0.0.1:18789/v1/jobs)
+          id=$(node -e 'console.log(JSON.parse(process.argv[1]).id)' "$job")
+          test "${#id}" -eq 36
+          status=""
+          for i in {1..45}; do
+            body=$(curl -fsS -H "Authorization: Bearer $token" "http://127.0.0.1:18789/v1/jobs/$id")
+            status=$(node -e 'console.log(JSON.parse(process.argv[1]).status)' "$body")
+            if [ "$status" = succeeded ]; then break; fi
+            if [ "$status" = failed ]; then printf '%s\n' "$body"; exit 1; fi
+            sleep 2
+          done
+          test "$status" = succeeded
+          curl -fsS -H "Authorization: Bearer $token" \
+            "http://127.0.0.1:18789/v1/jobs/$id/screenshot" -o /tmp/chameleon-shot.png
+          test "$(wc -c </tmp/chameleon-shot.png)" -gt 1000
+      - name: Worker logs
+        if: always()
+        run: |
+          docker logs chameleon-smoke || true
+          docker rm -f chameleon-smoke || true
