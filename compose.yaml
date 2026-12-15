@@ -11,6 +11,8 @@ services:
       CHAMELEON_PORT: "8789"
       CHAMELEON_DATA: /data
       CHAMELEON_NAV_TIMEOUT_MS: "20000"
+      CHAMELEON_OLLAMA_URL: "${CHAMELEON_OLLAMA_URL:-http://host.containers.internal:11434}"
+      CHAMELEON_OLLAMA_MODEL: "${CHAMELEON_OLLAMA_MODEL:-qwen3:8b}"
     volumes:
       - chameleon-data:/data
     tmpfs:
@@ -26,7 +28,11 @@ services:
     cpus: 2
     networks:
       - egress
+      - music
 volumes:
   chameleon-data:
 networks:
   egress: {}
+  music:
+    external: true
+    name: chameleon_music
