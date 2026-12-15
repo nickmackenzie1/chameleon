@@ -50,14 +50,14 @@ async function extract(target,folder,{timeout=20000,onProgress=()=>{}}={}){
    const materials=visible.map(n=>getComputedStyle(n)).filter(s=>s.boxShadow!=='none'||s.filter!=='none'||s.backgroundImage!=='none'||s.backdropFilter!=='none').slice(0,24).map(s=>({shadow:s.boxShadow.slice(0,180),filter:s.filter.slice(0,100),backdrop:s.backdropFilter.slice(0,100),blend:s.mixBlendMode,background:s.backgroundImage.includes('gradient(')?s.backgroundImage.slice(0,300):s.backgroundImage==='none'?'none':'image'}));
    const artwork=visible.filter(n=>['IMG','SVG','VIDEO'].includes(n.tagName)).slice(0,30).map(n=>{const r=n.getBoundingClientRect();return {kind:n.tagName.toLowerCase(),url:n.tagName==='IMG'?String(n.currentSrc||'').slice(0,500):'',width:Math.round(r.width),height:Math.round(r.height),x:Math.round(r.x),y:Math.round(r.y)}});
    const motion=visible.map(n=>getComputedStyle(n)).filter(s=>s.animationName!=='none'||s.transitionDuration!=='0s').slice(0,24).map(s=>({animation:s.animationName.slice(0,80),duration:s.animationDuration,timing:s.animationTimingFunction,transition:s.transitionProperty.slice(0,100),transitionDuration:s.transitionDuration}));
-   const design={version:2,viewport:{width:innerWidth,height:innerHeight},typography,composition,materials,artwork,motion};
+   const design={version:3,viewport:{width:innerWidth,height:innerHeight},typography,composition,materials,artwork,motion};
    return {design,title:document.title.slice(0,160),colors,fonts,gradients,images,headings,rootBackground:getComputedStyle(document.body).backgroundColor};
   });
   const finalUrl=page.url();await assertPublic(finalUrl);
   onProgress('Saving screenshot');
   await fs.mkdir(folder,{recursive:true});
   await page.screenshot({path:path.join(folder,'screenshot.png'),type:'png',animations:'disabled',timeout:8000});
-  const suggestion=await interpret(result,onProgress);
+  const suggestion=await interpret(result,onProgress,process.env.CHAMELEON_VISION_MODEL?await fs.readFile(path.join(folder,'screenshot.png')):null);
   return {...result,sourceUrl:finalUrl,collectedAt:Date.now(),visualFingerprint:crypto.createHash('sha256').update(JSON.stringify(result)).digest('hex').slice(0,24),suggestion};
  }finally{await context?.close().catch(()=>{});await browser.close().catch(()=>{});await guard.close()}
 }
