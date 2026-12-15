@@ -58,3 +58,26 @@ jobs:
         run: |
           docker logs chameleon-smoke || true
           docker rm -f chameleon-smoke || true
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, browser-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/nickmackenzie1/chameleon:latest
+            ghcr.io/nickmackenzie1/chameleon:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/nickmackenzie1/chameleon
